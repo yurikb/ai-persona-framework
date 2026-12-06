@@ -1,0 +1,33 @@
+# Internal analysis / private-source references (not published)
+spec/
+analysis/
+
+# Secrets
+.env
+*.env
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Runtime data / state
+data/*.db
+data/*.db-journal
+audit/
+*.sqlite
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

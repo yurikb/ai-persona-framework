@@ -1,0 +1,1 @@
+"""MCP server package (task-management tools over stdio)."""

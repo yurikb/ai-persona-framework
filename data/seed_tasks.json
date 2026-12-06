@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Summarize a research abstract",
+    "description": "Produce a concise, evidence-oriented summary of a provided abstract.",
+    "type": "research"
+  },
+  {
+    "title": "Compare two datasets",
+    "description": "Outline a structured comparison of two synthetic datasets, stating assumptions.",
+    "type": "analysis"
+  },
+  {
+    "title": "Draft a methodology note",
+    "description": "Write a short, neutral methodology note with explicit limitations.",
+    "type": "writing"
+  }
+]
