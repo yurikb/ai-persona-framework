@@ -51,7 +51,7 @@ No publish/push performed.
 
 ## 2. Tests executed and results
 
-- `python -m pytest -q` → **47 passed** (was 22).
+- `python -m pytest -q` → **52 passed** (was 22).
 - CLI `self-test` → OK (completed).
 - API smoke (TestClient): run → completed with `proposed_content`; `/admin/recover` → `{"recovered": []}`; unknown task → 404.
 - Full flow (clean env): create → run (UNCERTAIN) → checkpoint → approve → resume exact proposal → audit events `[awaiting_approval, completed]`.
@@ -81,3 +81,17 @@ No publish/push performed.
 Independence from the private project preserved; synthetic data + fictional Astra only;
 no real personal data or credentials; local-demo limitations explicit; no production-readiness
 claim; no publish/push/visibility change.
+
+## 7. Final release-blocker pass
+
+- Fixed `run_task` lifecycle: an `IN_PROGRESS` task with a persisted `awaiting_approval`
+  record is returned as-is (never reset/re-executed); only `approve()` resumes the stored
+  proposal. Genuine interruptions (no pending approval) still recover, with the stale
+  `run:{id}` idempotency key cleared.
+- Regression tests added (`tests/test_pending_approval_recovery.py`): second run while
+  awaiting does not regenerate/execute; recovery does not reset pending; original proposal
+  unchanged; approve-after-restart resumes the exact proposal; genuine interrupt recovers;
+  API `/tasks/{id}/run` returns the pending record (200) or 409 without bypass.
+- Packaging aligned: `mcp` moved to optional extras (`[mcp]`) in `pyproject.toml` and
+  commented optional in `requirements.txt`; README documents `pip install mcp`.
+- Suite: 52 passed. CLI self-test OK. API pending-approval regression verified.

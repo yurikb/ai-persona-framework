@@ -41,7 +41,7 @@ Bounded exponential backoff; dead-letter with retry-at and `retry_eligible`; kil
 
 ## Testing & validation
 
-47 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation (incl. completion blocked), pipeline, API, CLI, atomic state, idempotency, persona enforcement, approval validity/resume/dedup/timeout, reliability integration (lock, recovery, dead-letter, kill switch, concurrency), and provider/safety fail-closed behavior.
+52 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation (incl. completion blocked), pipeline, API, CLI, atomic state, idempotency, persona enforcement, approval validity/resume/dedup/timeout, reliability integration (lock, recovery, dead-letter, kill switch, concurrency), provider/safety fail-closed behavior, and the pending-approval recovery invariant.
 
 ## Trade-offs & limitations
 

@@ -18,3 +18,9 @@ def check_and_set(conn: sqlite3.Connection, key: str, ttl_seconds: int) -> bool:
     )
     conn.commit()
     return True
+
+
+def clear(conn: sqlite3.Connection, key: str) -> None:
+    """Remove a key so a recovered execution can run again."""
+    conn.execute("DELETE FROM idempotency WHERE key=?", (key,))
+    conn.commit()

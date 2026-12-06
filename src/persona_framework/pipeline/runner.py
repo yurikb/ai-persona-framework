@@ -159,8 +159,17 @@ class Runner:
                 if existing is not None:
                     return existing
 
-            # Recover a stale in-progress task (crash/restart) before running.
+            # A task awaiting approval must not be reset or re-executed; only
+            # approve() may resume the stored proposal. Return the pending record.
             if task.status == TaskStatus.IN_PROGRESS:
+                pending = execution_repo.get_latest_by_status(
+                    self.conn, task_id, "awaiting_approval"
+                )
+                if pending is not None:
+                    return pending
+                # Genuinely interrupted execution (no pending approval): clear any
+                # stale run key and recover to PENDING.
+                idempotency.clear(self.conn, f"run:{task_id}")
                 task = recovery.recover(self.conn, task)
             if task.status == TaskStatus.FAILED:
                 task_repo.update_status(self.conn, task, TaskStatus.PENDING)
