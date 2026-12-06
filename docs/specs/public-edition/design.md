@@ -58,7 +58,7 @@ A modular, layered Python application. Domain logic is provider- and transport-a
 ## 2. Files to Create
 
 ```
-C:\Code\neon-sombra-public\
+./
 ├─ README.md
 ├─ LICENSE                      # MIT
 ├─ .env.example                 # placeholders only

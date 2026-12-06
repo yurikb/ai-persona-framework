@@ -34,3 +34,14 @@ def get_execution(conn: sqlite3.Connection, execution_id: str) -> ExecutionRecor
         "SELECT record_json FROM executions WHERE id=?", (execution_id,)
     ).fetchone()
     return ExecutionRecord.model_validate_json(row["record_json"]) if row else None
+
+
+def get_latest_by_status(
+    conn: sqlite3.Connection, task_id: str, status: str
+) -> ExecutionRecord | None:
+    row = conn.execute(
+        "SELECT record_json FROM executions WHERE task_id=? AND status=?"
+        " ORDER BY created_at DESC LIMIT 1",
+        (task_id, status),
+    ).fetchone()
+    return ExecutionRecord.model_validate_json(row["record_json"]) if row else None

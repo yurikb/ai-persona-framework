@@ -4,7 +4,9 @@ import json
 from abc import ABC, abstractmethod
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from ..domain.errors import ModelOutputError
 
 
 class LLMResult(BaseModel):
@@ -18,6 +20,7 @@ class LLMResult(BaseModel):
 class LLMProvider(ABC):
     name: str = "base"
     model: str = "base-1"
+    is_mock: bool = False
 
     @abstractmethod
     def available(self) -> bool:
@@ -41,7 +44,17 @@ class LLMProvider(ABC):
         schema: type[BaseModel],
         **kwargs: Any,
     ) -> BaseModel:
-        """Produce a JSON completion validated against ``schema``."""
+        """Produce a JSON completion validated against ``schema``.
+
+        Raises ``ModelOutputError`` for malformed JSON or schema-invalid output so
+        callers can fail closed instead of crashing on a raw decode error.
+        """
         result = self.complete(messages, **kwargs)
-        data = json.loads(result.text)
-        return schema.model_validate(data)
+        try:
+            data = json.loads(result.text)
+        except json.JSONDecodeError as exc:
+            raise ModelOutputError(f"provider returned invalid JSON: {exc}") from exc
+        try:
+            return schema.model_validate(data)
+        except ValidationError as exc:
+            raise ModelOutputError(f"provider output failed {schema.__name__}: {exc}") from exc

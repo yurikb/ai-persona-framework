@@ -43,6 +43,15 @@ def cmd_kill(args) -> int:
     return 0
 
 
+def cmd_recover(args) -> int:
+    from ..observability import recovery
+
+    runner = _runner()
+    recovered = recovery.recover_due_dead_letters(runner.conn)
+    print("recovered:", recovered)
+    return 0
+
+
 def cmd_selftest(args) -> int:
     runner = _runner()
     task = task_repo.create_task(runner.conn, "self-test task", "verify end to end", "general")
@@ -73,6 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
     kill = sub.add_parser("kill-switch", help="activate or clear the kill switch")
     kill.add_argument("--active", action="store_true")
     kill.set_defaults(func=cmd_kill)
+
+    recover = sub.add_parser("recover", help="re-run due dead-letter tasks")
+    recover.set_defaults(func=cmd_recover)
 
     selftest = sub.add_parser("self-test", help="run an end-to-end self-test")
     selftest.set_defaults(func=cmd_selftest)

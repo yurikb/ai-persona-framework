@@ -12,9 +12,17 @@ class SafetyConfig:
 
 
 class SafetyGate:
-    def __init__(self, router: ModelRouter, config: SafetyConfig | None = None) -> None:
+    def __init__(
+        self,
+        router: ModelRouter,
+        config: SafetyConfig | None = None,
+        allow_mock: bool = True,
+    ) -> None:
         self.router = router
         self.config = config or SafetyConfig()
+        # When False, a mock-served evaluation is not accepted as a real safety
+        # validation and the gate fails closed to REQUIRE_HUMAN.
+        self.allow_mock = allow_mock
 
     def check(self, content: str, action: str) -> SafetyEval:
         lowered = content.lower()
@@ -30,7 +38,14 @@ class SafetyGate:
                 {"role": "system", "content": self._system_prompt(action)},
                 {"role": "user", "content": content},
             ]
-            return self.router.complete_json("safety", messages, schema=SafetyEval)
+            result = self.router.complete_json("safety", messages, schema=SafetyEval)
+            if not self.allow_mock and self.router.last_provider == "mock":
+                return SafetyEval(
+                    decision=SafetyDecision.REQUIRE_HUMAN,
+                    score=0.0,
+                    reasons=["mock provider is not a valid safety evaluation"],
+                )
+            return result
         except Exception:  # noqa: BLE001 - fail closed
             return SafetyEval(
                 decision=SafetyDecision.REQUIRE_HUMAN,

@@ -32,9 +32,25 @@ Router   Evaluators   MCP tools    Persistence   Observability
 
 ## Data flow
 
-`Task` (pending) → `Runner.run_task` → generate content → persona evaluation → safety gate →
-(deny → failed) | (require human → checkpoint `awaiting_approval`) | (allow → MCP tool call) →
-execution record + audit → task completed.
+`Task` (pending) → `Runner.run_task` (kill switch + rate limiter + `file_lock` + idempotency) →
+recover stale `IN_PROGRESS` → generate content → persona evaluation → safety gate →
+(deny → failed) | (persona INCONSISTENT → failed) | (REQUIRE_HUMAN or persona UNCERTAIN →
+atomic checkpoint + `awaiting_approval`) | (allow + consistent → MCP tool call) →
+execution record + audit → task completed. A `COMPLETED` task re-run returns its existing
+record (idempotent, no re-execution).
+
+## Reliability mechanisms (integrated)
+
+Each mechanism is wired into a real execution path, not merely implemented.
+
+| Mechanism | Lifecycle / integration | Invariants | Failure modes | Tests |
+|-----------|------------------------|------------|---------------|-------|
+| Atomic writes (`atomic_write`) | Temp file → `fsync` → `os.replace`, `.bak` kept; writes approval checkpoints + audit mirror | Readers see old or new, never partial | Disk full / crash mid-write leaves temp + prior file | `test_atomic_state.py`, `test_persona_enforcement.py` |
+| File locking (`file_lock`) | `run_task`/`approve` hold a lock keyed on db path | One runner mutates a task at a time | Stale lock reclaimed after `stale_after`; timeout → `PersistenceError` | `test_reliability.py::test_lock_*` |
+| Idempotency (`idempotency`) | `run:{id}` / `approve:{id}` keys with TTL | Duplicate run/approve is rejected | TTL expiry allows a later legitimate run | `test_idempotency.py`, `test_reliability.py`, `test_approval_flow.py` |
+| Dead-letter (`dead_letter`) | Enqueued on retry exhaustion; `retry_eligible()` exposes due rows | Every exhausted task has a DLQ row with `retry_at` | Not-yet-due rows are excluded | `test_reliability.py::test_dead_letter_*` |
+| Recovery (`recovery`) | Stale `IN_PROGRESS` recovered at run start; `recover_due_dead_letters` resets due DLQ tasks | Recovery never resurrects a completed task | Unknown task ids are skipped | `test_reliability.py::test_restart_*`, `::test_dead_letter_*` |
+| Rate limiting (`ratelimit`) | External-signal limiter checked at run entry | Internal counters never trip it | Active limit → `ProviderError` (fail closed) | `test_reliability.py`, `test_provider_safety.py` |
 
 ## Persistence
 
@@ -42,4 +58,4 @@ SQLite (`tasks`, `executions`, `approvals`, `idempotency`, `dead_letter`) plus a
 
 ## Error handling
 
-Bounded exponential backoff on transient errors (`ProviderError`, `ModelOutputError`, `PersistenceError`); exhaustion → `failed` + dead-letter. Safety fails closed (`require_human`). Approval is never silently bypassed. Kill switch checked at run start.
+Bounded exponential backoff on transient errors (`ProviderError`, `ModelOutputError`, `PersistenceError`, `AllProvidersFailedError`); exhaustion → `failed` + dead-letter. Safety fails closed (`require_human`), including on evaluator unavailability, malformed output, timeout, or when only the mock provider is available while a real provider was expected. Persona `INCONSISTENT` fails closed; `UNCERTAIN` routes to human approval. Approval is never silently bypassed and resumes the exact stored proposal. Kill switch and rate limiter are checked at run start.

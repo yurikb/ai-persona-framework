@@ -40,4 +40,8 @@ class ExecutionRecord(BaseModel):
     status: str
     attempts: int = 0
     errors: list[str] = Field(default_factory=list)
+    # Exact generated content this record evaluated/resumed (checkpoint proposal).
+    proposed_content: str | None = None
+    # Link to the approval row that resolved this execution, when applicable.
+    approval_id: str | None = None
     created_at: datetime = Field(default_factory=utcnow)

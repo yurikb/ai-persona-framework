@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     retry_max_attempts: int = 3
     retry_base_delay: float = 0.5
+    idempotency_ttl_s: int = 300
 
     approval_timeout_s: int = 0
     cors_origins: str = "http://localhost"

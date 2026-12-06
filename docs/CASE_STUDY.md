@@ -21,7 +21,7 @@ See `docs/ARCHITECTURE.md`.
 
 ## LLM integration & routing
 
-`ModelRouter` tries providers in order (optional OpenAI-compatible primary, mock fallback). Routing is rule-based, not autonomous.
+`ModelRouter` tries providers in order. With a real provider configured, safety/persona routes never fall back to mock (a production failure fails closed); generation may fall back to mock. Routing is rule-based, not autonomous. The mock provider is deterministic and explicitly not a real safety evaluation.
 
 ## Custom MCP architecture
 
@@ -29,19 +29,19 @@ A stdio MCP server exposes five validated task tools with an allowlist; the pipe
 
 ## Persona consistency & safety
 
-`PersonaEvaluator` returns a structured decision; `SafetyGate` runs a heuristic pre-check and an independent LLM evaluation, failing closed.
+`PersonaEvaluator` returns a structured decision that the pipeline enforces: `CONSISTENT` proceeds, `INCONSISTENT` fails closed, `UNCERTAIN` requires human approval. `SafetyGate` runs a heuristic pre-check and an independent LLM evaluation, failing closed on unavailability, malformed output, timeout, or mock-only evaluation.
 
 ## State & task lifecycle
 
-SQLite-backed tasks with an explicit transition table; atomic JSON state with lock + backup; append-only audit.
+SQLite-backed tasks with an explicit transition table; atomic checkpoint writes with lock + backup; append-only audit. Approvals are bound to a persisted `awaiting_approval` checkpoint and resume the exact stored proposal.
 
 ## Failure handling & recovery
 
-Bounded exponential backoff; dead-letter with retry-at; kill switch; recovery + escalation hook; external-signal-only rate limiting.
+Bounded exponential backoff; dead-letter with retry-at and `retry_eligible`; kill switch; recovery of stale in-progress tasks and due dead-letter rows; external-signal-only rate limiting. All are integrated into the run/approve paths.
 
 ## Testing & validation
 
-22 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation, pipeline (happy path + kill switch), API, CLI, atomic state, and idempotency.
+44 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation, pipeline, API, CLI, atomic state, idempotency, persona enforcement, approval validity/resume/dedup, reliability integration (lock, recovery, dead-letter, kill switch), and provider/safety fail-closed behavior.
 
 ## Trade-offs & limitations
 

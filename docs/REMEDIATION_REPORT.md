@@ -1,0 +1,79 @@
+# Remediation Audit Report
+
+Scope: align documented guarantees with actual behavior. No new product scope.
+No publish/push performed.
+
+## 1. Implemented changes
+
+### Priority 1 — Execution correctness
+- `Runner.run_task` now enforces persona decisions:
+  - `CONSISTENT` → proceed; `INCONSISTENT` → fail closed (`persona_inconsistent`, task FAILED);
+  - `UNCERTAIN` → approval checkpoint (`awaiting_approval`).
+- Approval checkpoints persist the exact `proposed_content` plus `PersonaEval`/`SafetyEval`
+  in the `executions` table and atomically to `audit_dir/checkpoint-<task_id>.json`.
+- `Runner.approve` requires `IN_PROGRESS` + a persisted `awaiting_approval` execution;
+  resumes the exact stored proposal (never `task.description`); rejects unrelated/
+  non-pending/replayed approvals with a typed error (API 409).
+- Duplicate execution prevented: `COMPLETED` re-run returns the existing record;
+  `run:{id}` idempotency + `file_lock` guard concurrent runs; `approve:{id}` idempotency
+  + precondition prevent repeated approval processing.
+
+### Priority 2 — Reliability integration (now wired into real paths)
+- `atomic_write`: approval checkpoints + audit mirror.
+- `file_lock`: serializes `run_task`/`approve` per database.
+- `idempotency`: run/approve dedup keys.
+- `dead_letter`: enqueued on exhaustion; `retry_eligible()` exposes due rows (fixed to honor `base_delay`).
+- `recovery`: stale `IN_PROGRESS` recovered at run start; `recover_due_dead_letters()`
+  resets due DLQ tasks (CLI `recover`, API `/admin/recover`).
+- `ratelimit`: external-signal limiter checked at run entry (fails closed).
+
+### Priority 3 — Safety & provider behavior
+- `MockProvider.is_mock = True`; documented as not a real safety evaluation.
+- With a real provider configured, safety/persona routes never fall back to mock;
+  production failure fails closed. `SafetyGate(allow_mock=False)` returns `REQUIRE_HUMAN`
+  when served by mock.
+- `base.complete_json` normalizes malformed JSON / schema errors to `ModelOutputError`.
+- Fail-closed preserved for evaluator unavailability, malformed output, timeouts.
+
+### Priority 4 — Tests
+- Added `test_persona_enforcement.py`, `test_approval_flow.py`, `test_reliability.py`,
+  `test_provider_safety.py` covering all requested scenarios.
+
+### Priority 5 — Docs & CI
+- README, ARCHITECTURE (reliability table), SEQUENCES, SECURITY, CASE_STUDY updated.
+- `docs/PUBLICATION_CHECKLIST.md` removed.
+- `.github/workflows/ci.yml` runs the suite on Python 3.11/3.12.
+- Spec: `docs/specs/remediation/REMEDIATION_SPEC.md`.
+
+## 2. Tests executed and results
+
+- `python -m pytest -q` → **44 passed** (was 22).
+- CLI `self-test` → OK (completed).
+- API smoke (TestClient): run → completed with `proposed_content`; `/admin/recover` → `{"recovered": []}`; unknown task → 404.
+
+## 3. Known limitations
+
+- Local demo only; no auth, restricted CORS; not production-hardened.
+- LLM evaluation is probabilistic; mock is deterministic and not a real control.
+- MCP server requires the optional `mcp` package.
+- Rate limiter is process-local and driven only by external signals.
+
+## 4. Remaining technical debt
+
+- No real provider integration test (no credentials by design); openai path covered only via fail-closed tests.
+- `audit_log` append is not fsync'd per line (atomic_write covers checkpoints, not the JSONL tail).
+- No schema migration/versioning for the SQLite tables beyond `CREATE TABLE IF NOT EXISTS`.
+- Approval timeout (`approval_timeout_s`) is defined but not enforced.
+
+## 5. Features implemented but not integrated
+
+- `observability/logging.trace` decorator exists but is not applied to pipeline steps.
+- `observability/recovery.escalate` is a log-only hook (no real escalation channel).
+- `approval_timeout_s` config is unused.
+- `Route.model` override is supported but unused by default routes.
+
+## 6. Constraints honored
+
+Independence from the private project preserved; synthetic data + fictional Astra only;
+no real personal data or credentials; local-demo limitations explicit; no production-readiness
+claim; no publish/push/visibility change.

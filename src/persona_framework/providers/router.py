@@ -21,6 +21,7 @@ class ModelRouter:
     ) -> None:
         self.routes = routes
         self.providers = providers
+        self.last_provider: str | None = None
 
     def _candidates(self, task_type: str) -> list[Route]:
         return self.routes.get(task_type) or self.routes.get("default") or []
@@ -37,7 +38,9 @@ class ModelRouter:
             if provider is None or not provider.available():
                 continue
             try:
-                return provider.complete(messages, model=route.model, **kwargs)
+                result = provider.complete(messages, model=route.model, **kwargs)
+                self.last_provider = provider.name
+                return result
             except Exception as exc:  # noqa: BLE001 - try next provider
                 errors.append(f"{route.provider}: {exc}")
         raise AllProvidersFailedError(f"all providers failed for {task_type}: {errors}")
@@ -56,7 +59,11 @@ class ModelRouter:
             if provider is None or not provider.available():
                 continue
             try:
-                return provider.complete_json(messages, schema=schema, model=route.model, **kwargs)
+                result = provider.complete_json(
+                    messages, schema=schema, model=route.model, **kwargs
+                )
+                self.last_provider = provider.name
+                return result
             except Exception as exc:  # noqa: BLE001 - try next provider
                 errors.append(f"{route.provider}: {exc}")
         raise AllProvidersFailedError(f"all providers failed for {task_type}: {errors}")

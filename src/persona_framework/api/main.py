@@ -71,11 +71,17 @@ def create_app(settings=None) -> FastAPI:
             return runner.run_task(task_id)
         except InvalidTransition as exc:
             raise HTTPException(409, str(exc)) from exc
+        except FrameworkError as exc:
+            # Duplicate execution / persistence state conflicts are client errors.
+            raise HTTPException(409, str(exc)) from exc
 
     @app.post("/tasks/{task_id}/approve")
     def approve_task(task_id: str, req: ApprovalRequest):
         approved = req.decision == ApprovalDecision.APPROVED.value
-        return runner.approve(task_id, approved, req.actor)
+        try:
+            return runner.approve(task_id, approved, req.actor)
+        except FrameworkError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @app.get("/executions")
     def list_executions():
@@ -94,6 +100,12 @@ def create_app(settings=None) -> FastAPI:
 
         (ks.activate if req.active else ks.clear)(settings)
         return {"active": req.active}
+
+    @app.post("/admin/recover")
+    def recover():
+        from ..observability import recovery
+
+        return {"recovered": recovery.recover_due_dead_letters(runner.conn)}
 
     return app
 

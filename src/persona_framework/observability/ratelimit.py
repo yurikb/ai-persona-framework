@@ -15,3 +15,7 @@ class RateLimiter:
 
     def clear(self) -> None:
         self._until = 0.0
+
+
+# Process-wide limiter driven only by external signals (e.g. provider 429 headers).
+default_limiter = RateLimiter()

@@ -35,8 +35,16 @@ def _default(annotation: Any) -> Any:
 
 
 class MockProvider(LLMProvider):
+    """Deterministic offline provider.
+
+    This provider is intentionally deterministic and is NOT a valid real safety or
+    persona evaluation. It exists only to exercise the pipeline offline. Callers that
+    require a genuine evaluation must treat mock output as untrusted (fail closed).
+    """
+
     name = "mock"
     model = "mock-1"
+    is_mock = True
 
     def available(self) -> bool:
         return True

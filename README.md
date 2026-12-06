@@ -8,19 +8,21 @@ A generic, open-source demonstration of **AI Persona Automation** and **agentic 
 
 1. Provider abstraction + ordered fallback chain
 2. Two-stage safety gate + human review queue + append-only audit
-3. Atomic state writes with file lock + backup
+3. Atomic state writes with file lock + backup (integrated into approval checkpoints)
 4. Step pipeline with conditional retry, checkpoints, and human-in-the-loop interrupt
-5. File-based locking with stale-lock detection
-6. External-signal-only rate limiting
+5. File-based locking with stale-lock detection (serializes run/approve)
+6. External-signal-only rate limiting (checked at run start, fails closed)
 7. Decorator-based structured logging with graceful degradation
-8. Kill switch + self-healing recovery + escalation hook
-9. TTL idempotency + dead-letter with retry-at
+8. Kill switch + self-healing recovery + escalation hook (recovery integrated at run start)
+9. TTL idempotency + dead-letter with retry-at (integrated into run/approve dedup and recovery)
 10. Timezone-safe scheduling + path-traversal-safe design
 
 ## Requirements
 
 - Python 3.11+ (developed/tested on 3.15)
-- No external services required (mock LLM provider by default)
+- **Mandatory:** `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `httpx` (installed via `requirements.txt`)
+- **Optional:** `mcp` (only for the stdio MCP server), a real LLM via `YOUR_LLM_API_KEY` (only for real evaluations)
+- No external services required (deterministic mock provider by default)
 
 ## Setup
 
@@ -37,6 +39,7 @@ python -m persona_framework.cli.main run --title "Summarize a research abstract"
 python -m persona_framework.cli.main tasks
 python -m persona_framework.cli.main approve <task_id> --decision approved --actor you
 python -m persona_framework.cli.main kill-switch --active
+python -m persona_framework.cli.main recover
 python -m persona_framework.cli.main self-test
 ```
 
@@ -54,6 +57,7 @@ python -m uvicorn persona_framework.api.main:app --port 8000
 | POST | `/tasks/{id}/approve` | Approve/reject a paused task |
 | GET | `/executions`, `/executions/{id}` | Execution history |
 | POST | `/admin/kill-switch` | Activate/clear kill switch |
+| POST | `/admin/recover` | Re-run due dead-letter tasks |
 
 ## MCP server
 
@@ -72,6 +76,11 @@ All settings come from environment variables (see `.env.example`). Secrets are *
 ```powershell
 python -m pytest
 ```
+
+The suite (44 tests) includes integration/regression coverage for persona inconsistency,
+approval rejection/validity, checkpoint resume, restart recovery, duplicate execution,
+provider failure/exhaustion, dead-letter retry, lock contention, kill switch, and safety
+ALLOW/DENY/REQUIRE_HUMAN. CI runs the same suite (`.github/workflows/ci.yml`).
 
 ## Project layout
 
