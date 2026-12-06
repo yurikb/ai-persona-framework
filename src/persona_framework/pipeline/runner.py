@@ -8,6 +8,7 @@ external-signal rate limiting.
 import json
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 from ..config import get_settings
@@ -247,6 +248,22 @@ class Runner:
             )
             if pending is None:
                 raise PersistenceError(f"no pending approval for task: {task_id}")
+
+            # Enforce approval timeout (0 disables). A stale checkpoint auto-rejects.
+            timeout = self.settings.approval_timeout_s
+            if timeout and pending.created_at + timedelta(seconds=timeout) < utcnow():
+                task_repo.update_status(self.conn, task, TaskStatus.FAILED)
+                expired = Approval(
+                    required=True,
+                    decision=ApprovalDecision.REJECTED,
+                    actor="system",
+                    decided_at=utcnow(),
+                )
+                return self._record(
+                    task, pending.persona_eval, pending.safety_eval, expired, [],
+                    "approval_expired", task.attempts, ["approval timeout"],
+                    proposed_content=pending.proposed_content,
+                )
 
             if not idempotency.check_and_set(
                 self.conn, f"approve:{task.id}", self.settings.idempotency_ttl_s

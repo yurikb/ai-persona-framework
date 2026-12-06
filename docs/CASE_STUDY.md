@@ -25,11 +25,11 @@ See `docs/ARCHITECTURE.md`.
 
 ## Custom MCP architecture
 
-A stdio MCP server exposes five validated task tools with an allowlist; the pipeline calls the same handlers.
+A stdio MCP server exposes four validated task tools with an allowlist; completion is pipeline-only so task management cannot bypass safety/approval. The pipeline calls the same handlers.
 
 ## Persona consistency & safety
 
-`PersonaEvaluator` returns a structured decision that the pipeline enforces: `CONSISTENT` proceeds, `INCONSISTENT` fails closed, `UNCERTAIN` requires human approval. `SafetyGate` runs a heuristic pre-check and an independent LLM evaluation, failing closed on unavailability, malformed output, timeout, or mock-only evaluation.
+`PersonaEvaluator` returns a structured decision that the pipeline enforces: `CONSISTENT` proceeds, `INCONSISTENT` fails closed, `UNCERTAIN` requires human approval. `SafetyGate` runs a heuristic pre-check and an independent LLM evaluation, failing closed on unavailability, malformed output, timeout, or mock-only evaluation. Pending approvals auto-reject after `APPROVAL_TIMEOUT_S` (0 = disabled).
 
 ## State & task lifecycle
 
@@ -41,7 +41,7 @@ Bounded exponential backoff; dead-letter with retry-at and `retry_eligible`; kil
 
 ## Testing & validation
 
-44 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation, pipeline, API, CLI, atomic state, idempotency, persona enforcement, approval validity/resume/dedup, reliability integration (lock, recovery, dead-letter, kill switch), and provider/safety fail-closed behavior.
+47 automated tests cover domain, router fallback, evaluators, task lifecycle, MCP validation (incl. completion blocked), pipeline, API, CLI, atomic state, idempotency, persona enforcement, approval validity/resume/dedup/timeout, reliability integration (lock, recovery, dead-letter, kill switch, concurrency), and provider/safety fail-closed behavior.
 
 ## Trade-offs & limitations
 

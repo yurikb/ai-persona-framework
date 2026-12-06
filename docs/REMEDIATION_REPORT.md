@@ -17,6 +17,10 @@ No publish/push performed.
 - Duplicate execution prevented: `COMPLETED` re-run returns the existing record;
   `run:{id}` idempotency + `file_lock` guard concurrent runs; `approve:{id}` idempotency
   + precondition prevent repeated approval processing.
+- `approval_timeout_s` now enforced: a pending checkpoint older than the timeout auto-rejects
+  (`approval_expired`, task FAILED); `0` disables.
+- MCP task tools restricted: `complete_task` removed and `update_task_status(completed)`
+  rejected, so task management cannot bypass safety/approval.
 
 ### Priority 2 — Reliability integration (now wired into real paths)
 - `atomic_write`: approval checkpoints + audit mirror.
@@ -47,9 +51,11 @@ No publish/push performed.
 
 ## 2. Tests executed and results
 
-- `python -m pytest -q` → **44 passed** (was 22).
+- `python -m pytest -q` → **47 passed** (was 22).
 - CLI `self-test` → OK (completed).
 - API smoke (TestClient): run → completed with `proposed_content`; `/admin/recover` → `{"recovered": []}`; unknown task → 404.
+- Full flow (clean env): create → run (UNCERTAIN) → checkpoint → approve → resume exact proposal → audit events `[awaiting_approval, completed]`.
+- Bypass checks: MCP `complete_task` and `update_task_status(completed)` blocked; API approve on non-pending task → 409.
 
 ## 3. Known limitations
 
@@ -63,13 +69,11 @@ No publish/push performed.
 - No real provider integration test (no credentials by design); openai path covered only via fail-closed tests.
 - `audit_log` append is not fsync'd per line (atomic_write covers checkpoints, not the JSONL tail).
 - No schema migration/versioning for the SQLite tables beyond `CREATE TABLE IF NOT EXISTS`.
-- Approval timeout (`approval_timeout_s`) is defined but not enforced.
 
 ## 5. Features implemented but not integrated
 
 - `observability/logging.trace` decorator exists but is not applied to pipeline steps.
 - `observability/recovery.escalate` is a log-only hook (no real escalation channel).
-- `approval_timeout_s` config is unused.
 - `Route.model` override is supported but unused by default routes.
 
 ## 6. Constraints honored

@@ -68,7 +68,7 @@ The public edition **must not** contain or reproduce any private source, secret,
 - **FR-013** Configurable content restrictions shall be defined in config; disallowed actions shall be rejected; decisions shall be auditable.
 
 ### MCP Integration (net-new)
-- **FR-014** The system shall include a custom **MCP server (stdio)** exposing task-management tools: `create_task`, `list_tasks`, `get_task`, `update_task_status`, `complete_task`. (PRD FR-06)
+- **FR-014** The system shall include a custom **MCP server (stdio)** exposing task-management tools: `create_task`, `list_tasks`, `get_task`, `update_task_status`. Completion is reserved for the execution pipeline (after safety and approval) and MUST NOT be reachable through MCP. (PRD FR-06)
 - **FR-015** All MCP tool inputs shall be validated (schema + business rules); invalid inputs shall be rejected with structured errors.
 - **FR-016** Tool execution shall be limited to explicitly authorized operations (allowlist); no arbitrary command execution.
 

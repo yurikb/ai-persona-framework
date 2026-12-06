@@ -13,7 +13,6 @@ ALLOWED_ACTIONS = {
     "list_tasks",
     "get_task",
     "update_task_status",
-    "complete_task",
 }
 
 
@@ -69,6 +68,10 @@ def get_task(ctx: ToolContext, args: dict) -> dict:
 
 def update_task_status(ctx: ToolContext, args: dict) -> dict:
     parsed = UpdateStatusArgs.model_validate(args)
+    # Completion is reserved for the pipeline (after safety + approval); MCP
+    # task-management must not be able to bypass that guarantee.
+    if parsed.status == TaskStatus.COMPLETED:
+        raise ToolError("completion is only allowed through the execution pipeline")
     task = task_repo.get_task(ctx.conn, parsed.task_id)
     if task is None:
         raise ToolError(f"task not found: {parsed.task_id}")
@@ -96,7 +99,6 @@ _HANDLERS = {
     "list_tasks": list_tasks,
     "get_task": get_task,
     "update_task_status": update_task_status,
-    "complete_task": complete_task,
 }
 
 

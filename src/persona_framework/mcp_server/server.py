@@ -34,13 +34,8 @@ def build_server():
 
     @server.tool()
     def update_task_status(task_id: str, status: str) -> dict:
-        """Update a task's status (validated transition)."""
+        """Update a task's status (validated transition; completion is pipeline-only)."""
         return tools.update_task_status(ctx, {"task_id": task_id, "status": status})
-
-    @server.tool()
-    def complete_task(task_id: str) -> dict:
-        """Mark a task as completed."""
-        return tools.complete_task(ctx, {"task_id": task_id})
 
     return server
 

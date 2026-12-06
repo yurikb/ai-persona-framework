@@ -61,7 +61,7 @@ python -m uvicorn persona_framework.api.main:app --port 8000
 
 ## MCP server
 
-A stdio MCP server exposes validated task tools (`create_task`, `list_tasks`, `get_task`, `update_task_status`, `complete_task`):
+A stdio MCP server exposes four validated task tools (`create_task`, `list_tasks`, `get_task`, `update_task_status`). Completion is reserved for the execution pipeline (after safety + approval), so MCP task management cannot bypass those guarantees:
 
 ```powershell
 python -m persona_framework.mcp_server.server
@@ -69,7 +69,7 @@ python -m persona_framework.mcp_server.server
 
 ## Configuration
 
-All settings come from environment variables (see `.env.example`). Secrets are **never** hardcoded; the real provider is optional and only activates when `YOUR_LLM_API_KEY` is set.
+All settings come from environment variables (see `.env.example`). Secrets are **never** hardcoded; the real provider is optional and only activates when `YOUR_LLM_API_KEY` is set. `APPROVAL_TIMEOUT_S` (default `0` = disabled) auto-rejects a pending approval whose checkpoint is older than the timeout.
 
 ## Testing
 
@@ -77,7 +77,7 @@ All settings come from environment variables (see `.env.example`). Secrets are *
 python -m pytest
 ```
 
-The suite (44 tests) includes integration/regression coverage for persona inconsistency,
+The suite (47 tests) includes integration/regression coverage for persona inconsistency,
 approval rejection/validity, checkpoint resume, restart recovery, duplicate execution,
 provider failure/exhaustion, dead-letter retry, lock contention, kill switch, and safety
 ALLOW/DENY/REQUIRE_HUMAN. CI runs the same suite (`.github/workflows/ci.yml`).

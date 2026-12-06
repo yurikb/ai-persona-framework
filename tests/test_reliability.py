@@ -73,3 +73,14 @@ def test_kill_switch_during_execution(runner):
             runner.run_task(task.id)
     finally:
         kill_switch.clear(runner.settings)
+
+
+def test_concurrent_run_executes_once(runner):
+    from concurrent.futures import ThreadPoolExecutor
+
+    task = task_repo.create_task(runner.conn, "t", "d", "general")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: runner.run_task(task.id), range(2)))
+    # No duplicate execution, checkpoint/state preserved.
+    assert len(execution_repo.list_executions(runner.conn)) == 1
+    assert task_repo.get_task(runner.conn, task.id).status == TaskStatus.COMPLETED
